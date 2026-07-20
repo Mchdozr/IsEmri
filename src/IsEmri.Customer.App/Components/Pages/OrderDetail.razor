@@ -1,0 +1,161 @@
+@page "/orders/{Id:guid}"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+@inject NavigationManager Nav
+
+@if (!_ready)
+{
+    <p>Yükleniyor...</p>
+}
+else if (_order is null)
+{
+    <div class="ie-card">@(_error ?? "İş emri yüklenemedi.")</div>
+}
+else
+{
+    <div class="ie-hero">
+        <div class="ie-brand">@_order.PublicCode</div>
+        <StatusChip Status="@_order.Status.ToString()" />
+        <p class="ie-sub">@_order.Title · @_order.TotalAmount.ToString("N0") ₺</p>
+    </div>
+
+    <div class="ie-card">
+        <h3>Timeline</h3>
+        @foreach (var t in _order.Timeline)
+        {
+            <div class="ie-sub">@t.AtUtc.ToLocalTime() — @t.From → @t.To · @t.Note</div>
+        }
+    </div>
+
+    @if (_order.Status == WorkOrderStatus.CollectingBids)
+    {
+        <div class="ie-card">
+            <h3>Teklifler</h3>
+            @foreach (var b in _bids)
+            {
+                <div style="margin-bottom:.75rem">
+                    <strong>@b.CraftsmanName</strong> @(b.IsPro ? "★ Pro" : "") · @b.Amount.ToString("N0") ₺ · ★ @b.Rating.ToString("0.0")
+                    <button class="ie-btn" @onclick="() => SelectBid(b.Id)">Seç + Escrow</button>
+                </div>
+            }
+        </div>
+    }
+
+    @if (_order.Status == WorkOrderStatus.PendingExtraApproval)
+    {
+        <button class="ie-btn" @onclick="() => Extra(true)">Ek ücreti onayla</button>
+        <button class="ie-btn danger" @onclick="() => Extra(false)">Reddet</button>
+    }
+
+    @if (_order.Status == WorkOrderStatus.AwaitingCustomerConfirm)
+    {
+        <button class="ie-btn" @onclick="Confirm">İşi onayla (escrow serbest)</button>
+        <button class="ie-btn danger" @onclick="Dispute">İhtilaf aç</button>
+    }
+
+    @if (_order.Status == WorkOrderStatus.Closed)
+    {
+        <div class="ie-card">
+            <h3>Puanla</h3>
+            <input class="ie-input" type="number" min="1" max="5" @bind="_rating" />
+            <input class="ie-input" @bind="_comment" placeholder="Yorum" />
+            <button class="ie-btn" @onclick="Review">Gönder</button>
+        </div>
+    }
+
+    <div class="ie-card">
+        <h3>Chat</h3>
+        @foreach (var m in _messages)
+        {
+            <div class="ie-sub">@m.Body</div>
+        }
+        <input class="ie-input" @bind="_chat" placeholder="Mesaj..." />
+        <button class="ie-btn secondary" @onclick="SendChat">Gönder</button>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private WorkOrderDto? _order;
+    private List<BidDto> _bids = [];
+    private List<ChatVm> _messages = [];
+    private string _chat = "";
+    private int _rating = 5;
+    private string _comment = "Teşekkürler";
+    private bool _ready;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Auth.EnsureAsync())
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        try
+        {
+            await Reload();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+
+        _ready = true;
+    }
+
+    private async Task Reload()
+    {
+        _order = await Api.GetAsync<WorkOrderDto>($"api/work-orders/{Id}");
+        if (_order?.Status == WorkOrderStatus.CollectingBids)
+            _bids = await Api.GetAsync<List<BidDto>>($"api/work-orders/{Id}/bids") ?? [];
+        try { _messages = await Api.GetAsync<List<ChatVm>>($"api/chat/{Id}") ?? []; }
+        catch { _messages = []; }
+    }
+
+    private async Task SelectBid(Guid bidId)
+    {
+        await Api.PostAsync($"api/work-orders/{Id}/bids/{bidId}/select");
+        await Reload();
+    }
+
+    private async Task Extra(bool approve)
+    {
+        await Api.PostAsync($"api/work-orders/{Id}/extra/approve?approve={approve}");
+        await Reload();
+    }
+
+    private async Task Confirm()
+    {
+        await Api.PostAsync($"api/work-orders/{Id}/confirm");
+        await Reload();
+    }
+
+    private async Task Dispute()
+    {
+        await Api.PostAsync($"api/work-orders/{Id}/dispute", "İş eksik kaldı");
+        await Reload();
+    }
+
+    private async Task Review()
+    {
+        await Api.PostAsync("api/reviews", new { workOrderId = Id, rating = _rating, comment = _comment });
+        await Reload();
+    }
+
+    private async Task SendChat()
+    {
+        await Api.PostAsync($"api/chat/{Id}", _chat);
+        _chat = "";
+        await Reload();
+    }
+
+    private sealed class ChatVm { public string Body { get; set; } = ""; }
+}

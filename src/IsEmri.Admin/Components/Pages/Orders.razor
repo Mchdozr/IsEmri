@@ -1,0 +1,24 @@
+@page "/orders"
+@rendermode InteractiveServer
+@inject IsEmri.Application.Abstractions.IAppDbContext Db
+@using Microsoft.EntityFrameworkCore
+
+<h1>İş Emirleri</h1>
+
+@foreach (var o in _orders)
+{
+    <div class="ie-card">
+        <StatusChip Status="@o.Status.ToString()" />
+        <strong> @o.PublicCode</strong> — @o.Title
+        <div class="ie-sub">@o.Urgency · @o.QuotedAmount.ToString("N0") ₺ · @o.CreatedAtUtc.ToLocalTime()</div>
+    </div>
+}
+
+@code {
+    private List<IsEmri.Domain.Entities.WorkOrder> _orders = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _orders = await Db.WorkOrders.AsNoTracking().OrderByDescending(x => x.CreatedAtUtc).Take(100).ToListAsync();
+    }
+}

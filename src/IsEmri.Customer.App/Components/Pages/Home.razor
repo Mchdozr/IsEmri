@@ -1,0 +1,61 @@
+﻿@page "/"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+@inject NavigationManager Nav
+
+<div class="ie-hero">
+    <div class="ie-brand">IsEmri</div>
+    <p class="ie-sub">Usta bulma ilanı değil — takip edilen iş emri.</p>
+</div>
+
+@if (!_ready)
+{
+    <p>Yükleniyor...</p>
+}
+else if (Api.Token is null)
+{
+    <div class="ie-card">
+        <p>Devam etmek için giriş yapın.</p>
+        <a class="ie-btn" href="/login">Giriş</a>
+    </div>
+}
+else
+{
+    <div class="ie-grid">
+        <a class="ie-tile" href="/new?u=0"><strong>Acil Arıza</strong><div class="ie-sub">Yakındaki usta</div></a>
+        <a class="ie-tile" href="/new?u=1"><strong>Planlı İş</strong><div class="ie-sub">Teklif topla</div></a>
+        <a class="ie-tile" href="/orders"><strong>İşlerim</strong><div class="ie-sub">Timeline</div></a>
+    </div>
+
+    <h3 style="margin-top:1.5rem">Kategoriler</h3>
+    <div class="ie-grid">
+        @foreach (var c in _categories)
+        {
+            <a class="ie-tile" href="@($"/new?u=0&cat={c.Id}")">@c.NameTr</a>
+        }
+    </div>
+}
+
+@code {
+    private List<CategoryVm> _categories = [];
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.EnsureAsync();
+        _ready = true;
+        if (Api.Token is null) return;
+        try
+        {
+            _categories = await Api.GetAsync<List<CategoryVm>>("api/categories") ?? [];
+        }
+        catch { /* API kapalı olabilir */ }
+    }
+
+    private sealed class CategoryVm
+    {
+        public Guid Id { get; set; }
+        public string NameTr { get; set; } = "";
+    }
+}

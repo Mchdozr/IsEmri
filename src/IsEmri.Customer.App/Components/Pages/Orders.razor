@@ -1,0 +1,48 @@
+@page "/orders"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+@inject NavigationManager Nav
+
+<div class="ie-hero"><div class="ie-brand">İşlerim</div></div>
+
+@if (!_ready)
+{
+    <p>Yükleniyor...</p>
+}
+else if (Api.Token is null)
+{
+    <a class="ie-btn" href="/login">Giriş</a>
+}
+else if (_orders.Count == 0)
+{
+    <div class="ie-card">Henüz iş emri yok.</div>
+}
+else
+{
+    @foreach (var o in _orders)
+    {
+        <a class="ie-card" href="@($"/orders/{o.Id}")" style="display:block;text-decoration:none;color:inherit">
+            <StatusChip Status="@o.Status.ToString()" />
+            <strong> @o.Title</strong>
+            <div class="ie-sub">@o.PublicCode · @o.TotalAmount.ToString("N0") ₺</div>
+        </a>
+    }
+}
+
+@code {
+    private List<WorkOrderDto> _orders = [];
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Auth.EnsureAsync())
+        {
+            _ready = true;
+            return;
+        }
+
+        _orders = await Api.GetAsync<List<WorkOrderDto>>("api/work-orders/mine") ?? [];
+        _ready = true;
+    }
+}

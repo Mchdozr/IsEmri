@@ -1,0 +1,102 @@
+@page "/jobs/{Id:guid}"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+@inject NavigationManager Nav
+
+@if (!_ready)
+{
+    <p>Yükleniyor...</p>
+}
+else if (_order is null)
+{
+    <div class="ie-card">@(_error ?? "İş yüklenemedi.")</div>
+}
+else
+{
+    <div class="ie-hero">
+        <div class="ie-brand">@_order.PublicCode</div>
+        <StatusChip Status="@_order.Status.ToString()" />
+    </div>
+
+    <div class="ie-card">
+        <a class="ie-btn secondary" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=40.9875,29.0255">Navigasyon</a>
+        <button class="ie-btn" @onclick="() => Status(WorkOrderStatus.EnRoute)">Yoldayım</button>
+        <button class="ie-btn" @onclick="() => Status(WorkOrderStatus.OnSite)">Sahadayım</button>
+        <button class="ie-btn secondary" @onclick="SendLocation">GPS konum gönder</button>
+    </div>
+
+    <div class="ie-card">
+        <h3>Ek iş / malzeme</h3>
+        <input class="ie-input" type="number" @bind="_extra" />
+        <input class="ie-input" @bind="_extraDesc" />
+        <button class="ie-btn danger" @onclick="Extra">Müşteri onayı iste</button>
+    </div>
+
+    <button class="ie-btn" @onclick="() => Status(WorkOrderStatus.AwaitingCustomerConfirm)">İşi bitir</button>
+    @if (_error is not null) { <p style="color:#b91c1c">@_error</p> }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private WorkOrderDto? _order;
+    private decimal _extra = 250;
+    private string _extraDesc = "Ek kablo";
+    private string? _error;
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Auth.EnsureAsync())
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        try
+        {
+            _order = await Api.GetAsync<WorkOrderDto>($"api/work-orders/{Id}");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+
+        _ready = true;
+    }
+
+    private async Task Status(WorkOrderStatus status)
+    {
+        try
+        {
+            await Api.PostAsync($"api/work-orders/{Id}/status/{status}");
+            _order = await Api.GetAsync<WorkOrderDto>($"api/work-orders/{Id}");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task Extra()
+    {
+        try
+        {
+            await Api.PostAsync($"api/work-orders/{Id}/extra", new { amount = _extra, description = _extraDesc });
+            _order = await Api.GetAsync<WorkOrderDto>($"api/work-orders/{Id}");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task SendLocation()
+    {
+        try
+        {
+            await Api.PostAsync($"api/work-orders/{Id}/location", new { latitude = 40.988, longitude = 29.026 });
+            _error = "Konum güncellendi";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

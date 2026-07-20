@@ -1,0 +1,33 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@inject AdminService Admin
+
+<h1>KPI Dashboard</h1>
+<p class="ie-sub">North star: haftalık tamamlanan iş emri · Pilot: Kadıköy</p>
+
+@if (_kpi is null)
+{
+    <p>Yükleniyor...</p>
+}
+else
+{
+    <div class="kpi-row">
+        <div class="kpi"><span>Haftalık tamamlanan</span><strong>@_kpi.WeeklyCompletedOrders</strong></div>
+        <div class="kpi"><span>Tamamlama %</span><strong>@((_kpi.CompletionRate * 100).ToString("0.0"))%</strong></div>
+        <div class="kpi"><span>İhtilaf %</span><strong>@((_kpi.DisputeRate * 100).ToString("0.0"))%</strong></div>
+        <div class="kpi"><span>GMV</span><strong>@_kpi.Gmv.ToString("N0") ₺</strong></div>
+        <div class="kpi"><span>Take-rate</span><strong>@((_kpi.TakeRate * 100).ToString("0.0"))%</strong></div>
+        <div class="kpi"><span>Ort. eşleşme sn</span><strong>@_kpi.AvgMatchSeconds.ToString("0")</strong></div>
+        <div class="kpi"><span>Aktif usta</span><strong>@_kpi.ActiveCraftsmen</strong></div>
+        <div class="kpi"><span>Bekleyen KYC</span><strong>@_kpi.PendingKyc</strong></div>
+    </div>
+}
+
+@code {
+    private KpiDto? _kpi;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _kpi = await Admin.GetKpisAsync();
+    }
+}

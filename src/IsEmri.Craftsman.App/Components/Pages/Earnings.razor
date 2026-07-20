@@ -1,0 +1,37 @@
+@page "/earnings"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+
+<div class="ie-hero"><div class="ie-brand">Kazanç</div></div>
+
+@if (!_ready)
+{
+    <p>Yükleniyor...</p>
+}
+else if (Api.Token is null)
+{
+    <a class="ie-btn" href="/login">Giriş</a>
+}
+else if (_json is not null)
+{
+    <div class="ie-card"><pre style="white-space:pre-wrap">@_json</pre></div>
+}
+
+@code {
+    private string? _json;
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Auth.EnsureAsync())
+        {
+            _ready = true;
+            return;
+        }
+
+        var data = await Api.GetAsync<object>("api/craftsmen/earnings");
+        _json = System.Text.Json.JsonSerializer.Serialize(data, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        _ready = true;
+    }
+}

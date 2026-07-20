@@ -1,0 +1,55 @@
+@page "/login"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+@inject NavigationManager Nav
+
+<div class="ie-hero">
+    <div class="ie-brand">IsEmri Usta</div>
+    <p class="ie-sub">KYC sonrası iş al · OTP: 123456</p>
+</div>
+
+<div class="ie-card">
+    <input class="ie-input" @bind="_phone" placeholder="Telefon" />
+    <input class="ie-input" @bind="_name" placeholder="Ad" />
+    <label><input type="checkbox" @bind="_kvkk" /> KVKK</label>
+    <button class="ie-btn secondary" @onclick="RequestOtp">OTP</button>
+    <input class="ie-input" @bind="_otp" />
+    <button class="ie-btn" @onclick="Verify">Giriş</button>
+    @if (_error is not null) { <p style="color:#b91c1c">@_error</p> }
+</div>
+
+@code {
+    private string _phone = "05550000000";
+    private string _name = "Ahmet Usta";
+    private string _otp = "123456";
+    private bool _kvkk = true;
+    private string? _error;
+
+    private async Task RequestOtp()
+    {
+        try { await Api.PostAsync<object>("api/auth/otp/request", new { phone = _phone }); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task Verify()
+    {
+        try
+        {
+            await Api.PostAsync<object>("api/auth/otp/request", new { phone = _phone });
+            var res = await Api.PostAsync<AuthResponseDto>("api/auth/otp/verify", new
+            {
+                phone = _phone,
+                code = string.IsNullOrWhiteSpace(_otp) ? "123456" : _otp,
+                kvkkAccepted = _kvkk,
+                marketingConsent = false,
+                fullName = _name,
+                role = "Craftsman"
+            });
+            if (res is null) return;
+            await Auth.PersistAsync(res.Token, res.UserId, res.Role, res.FullName);
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

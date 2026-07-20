@@ -1,0 +1,77 @@
+@page "/login"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+@inject NavigationManager Nav
+
+<div class="ie-hero">
+    <div class="ie-brand">IsEmri</div>
+    <p class="ie-sub">Telefon ile giriş · Sandbox OTP: 123456</p>
+</div>
+
+<div class="ie-card">
+    <label>Telefon</label>
+    <input class="ie-input" @bind="_phone" placeholder="0555..." />
+    <label>Ad Soyad</label>
+    <input class="ie-input" @bind="_name" />
+    <label><input type="checkbox" @bind="_kvkk" /> KVKK aydınlatmayı okudum</label>
+    <label><input type="checkbox" @bind="_marketing" /> Pazarlama izni (opsiyonel)</label>
+
+    @if (!_otpSent)
+    {
+        <button class="ie-btn" @onclick="RequestOtp">OTP Gönder</button>
+    }
+    else
+    {
+        <label>OTP</label>
+        <input class="ie-input" @bind="_otp" />
+        <button class="ie-btn" @onclick="Verify">Giriş Yap</button>
+    }
+    @if (_error is not null) { <p style="color:#b91c1c">@_error</p> }
+</div>
+
+@code {
+    private string _phone = "05552222222";
+    private string _name = "Ayşe Müşteri";
+    private string _otp = "123456";
+    private bool _kvkk = true;
+    private bool _marketing;
+    private bool _otpSent;
+    private string? _error;
+
+    private async Task RequestOtp()
+    {
+        try
+        {
+            await Api.PostAsync<object>("api/auth/otp/request", new { phone = _phone });
+            _otpSent = true;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task Verify()
+    {
+        try
+        {
+            if (!_otpSent)
+            {
+                await Api.PostAsync<object>("api/auth/otp/request", new { phone = _phone });
+                _otpSent = true;
+            }
+
+            var res = await Api.PostAsync<AuthResponseDto>("api/auth/otp/verify", new
+            {
+                phone = _phone,
+                code = string.IsNullOrWhiteSpace(_otp) ? "123456" : _otp,
+                kvkkAccepted = _kvkk,
+                marketingConsent = _marketing,
+                fullName = _name,
+                role = "Customer"
+            });
+            if (res is null) return;
+            await Auth.PersistAsync(res.Token, res.UserId, res.Role, res.FullName);
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

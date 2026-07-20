@@ -1,0 +1,118 @@
+@page "/new"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+@inject NavigationManager Nav
+@inject NavigationManager Navigation
+
+<div class="ie-hero">
+    <div class="ie-brand">Yeni iş emri</div>
+    <p class="ie-sub">@(_urgency == JobUrgency.Emergency ? "Acil eşleştirme" : "Planlı teklif")</p>
+</div>
+
+@if (!_ready)
+{
+    <p>Yükleniyor...</p>
+}
+else if (Api.Token is null)
+{
+    <a class="ie-btn" href="/login">Giriş gerekli</a>
+}
+else
+{
+    <div class="ie-card">
+        <label>Kategori</label>
+        <select class="ie-select" @bind="_categoryId">
+            @foreach (var c in _categories)
+            {
+                <option value="@c.Id">@c.NameTr</option>
+            }
+        </select>
+        <label>Başlık</label>
+        <input class="ie-input" @bind="_title" />
+        <label>Açıklama</label>
+        <textarea class="ie-textarea" @bind="_description"></textarea>
+        <label>Adres ID (seed: cccccccc-cccc-cccc-cccc-cccccccccccc veya yeni oluştur)</label>
+        <input class="ie-input" @bind="_addressId" />
+        <button class="ie-btn secondary" @onclick="EnsureAddress">Varsayılan adres oluştur</button>
+        <button class="ie-btn" @onclick="CreateAndPublish">Yayınla + Escrow hazırlığı</button>
+        @if (_error is not null) { <p style="color:#b91c1c">@_error</p> }
+    </div>
+}
+
+@code {
+    private JobUrgency _urgency = JobUrgency.Emergency;
+    private Guid _categoryId;
+    private string _title = "Acil tamirat";
+    private string _description = "Detaylı arıza açıklaması";
+    private string _addressId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+    private List<CategoryVm> _categories = [];
+    private string? _error;
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Auth.EnsureAsync())
+        {
+            _ready = true;
+            return;
+        }
+
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+        if (query.TryGetValue("u", out var u) && u == "1") _urgency = JobUrgency.Scheduled;
+        _categories = await Api.GetAsync<List<CategoryVm>>("api/categories") ?? [];
+        if (query.TryGetValue("cat", out var cat) && Guid.TryParse(cat, out var catId))
+            _categoryId = catId;
+        else if (_categories.Count > 0)
+            _categoryId = _categories[0].Id;
+        _ready = true;
+    }
+
+    private async Task EnsureAddress()
+    {
+        var addr = await Api.PostAsync<AddressVm>("api/addresses", new
+        {
+            title = "Ev",
+            type = 0,
+            line1 = "Caferağa Mah.",
+            district = "Kadıköy",
+            city = "İstanbul",
+            latitude = 40.9875,
+            longitude = 29.0255,
+            isDefault = true
+        });
+        if (addr is not null) _addressId = addr.Id.ToString();
+    }
+
+    private async Task CreateAndPublish()
+    {
+        try
+        {
+            if (!Guid.TryParse(_addressId, out var addressId))
+            {
+                _error = "Geçersiz adres";
+                return;
+            }
+
+            var created = await Api.PostAsync<WorkOrderDto>("api/work-orders", new
+            {
+                categoryId = _categoryId,
+                addressId,
+                urgency = (int)_urgency,
+                title = _title,
+                description = _description,
+                preferredStartUtc = (DateTime?)null,
+                preferredEndUtc = (DateTime?)null,
+                mediaUrls = new[] { "/media/before.jpg" }
+            });
+            if (created is null) return;
+            var published = await Api.PostAsync<WorkOrderDto>($"api/work-orders/{created.Id}/publish");
+            Nav.NavigateTo($"/orders/{published?.Id ?? created.Id}");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private sealed class CategoryVm { public Guid Id { get; set; } public string NameTr { get; set; } = ""; }
+    private sealed class AddressVm { public Guid Id { get; set; } }
+}

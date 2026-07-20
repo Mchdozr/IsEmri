@@ -1,0 +1,84 @@
+﻿@page "/"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+@inject NavigationManager Nav
+
+<div class="ie-hero">
+    <div class="ie-brand">Gelen işler</div>
+    <p class="ie-sub">SLA · Kabul / Red · Seed usta: 05550000000</p>
+</div>
+
+@if (!_ready)
+{
+    <p>Yükleniyor...</p>
+}
+else if (Api.Token is null)
+{
+    <a class="ie-btn" href="/login">Giriş</a>
+}
+else
+{
+    @foreach (var o in _orders)
+    {
+        <div class="ie-card">
+            <StatusChip Status="@o.Status.ToString()" />
+            <strong> @o.Title</strong>
+            <div class="ie-sub">@o.CategoryName · @o.QuotedAmount.ToString("N0") ₺ · @o.Urgency</div>
+            @if (o.Status == WorkOrderStatus.Matching)
+            {
+                <button class="ie-btn" @onclick="() => Accept(o.Id)">Kabul et</button>
+            }
+            @if (o.Status == WorkOrderStatus.CollectingBids)
+            {
+                <input class="ie-input" type="number" @bind="_bidAmount" />
+                <button class="ie-btn secondary" @onclick="() => Bid(o.Id)">Teklif ver (ücretsiz)</button>
+            }
+            @if (o.Status is WorkOrderStatus.Assigned or WorkOrderStatus.EnRoute or WorkOrderStatus.OnSite)
+            {
+                <a class="ie-btn secondary" href="@($"/jobs/{o.Id}")">Sahaya git</a>
+            }
+        </div>
+    }
+    @if (_error is not null) { <p style="color:#b91c1c">@_error</p> }
+}
+
+@code {
+    private List<WorkOrderDto> _orders = [];
+    private decimal _bidAmount = 900;
+    private string? _error;
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Auth.EnsureAsync())
+        {
+            _ready = true;
+            return;
+        }
+
+        try { _orders = await Api.GetAsync<List<WorkOrderDto>>("api/work-orders/open") ?? []; }
+        catch (Exception ex) { _error = ex.Message; }
+        _ready = true;
+    }
+
+    private async Task Accept(Guid id)
+    {
+        try
+        {
+            await Api.PostAsync($"api/work-orders/{id}/accept");
+            _orders = await Api.GetAsync<List<WorkOrderDto>>("api/work-orders/open") ?? [];
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task Bid(Guid id)
+    {
+        try
+        {
+            await Api.PostAsync($"api/work-orders/{id}/bids", new { amount = _bidAmount, message = "Bugün gelebilirim" });
+            _error = "Teklif gönderildi";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

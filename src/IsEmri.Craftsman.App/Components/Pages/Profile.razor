@@ -1,0 +1,71 @@
+@page "/profile"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ApiClient Api
+@inject AuthSession Auth
+
+<div class="ie-hero"><div class="ie-brand">Profil / KYC / Pro</div></div>
+
+@if (!_ready)
+{
+    <p>Yükleniyor...</p>
+}
+else if (Api.Token is null)
+{
+    <a class="ie-btn" href="/login">Giriş</a>
+}
+else
+{
+    <div class="ie-card">
+        <p>@Api.FullName · @Api.Role</p>
+        <label>Vergi No</label>
+        <input class="ie-input" @bind="_tax" />
+        <label>IBAN</label>
+        <input class="ie-input" @bind="_iban" />
+        <button class="ie-btn" @onclick="SubmitKyc">KYC gönder</button>
+        <button class="ie-btn secondary" @onclick="ToggleAvail">Müsaitlik aç/kapa</button>
+        <button class="ie-btn" @onclick="ActivatePro">Usta Pro (499₺)</button>
+        @if (_msg is not null) { <p>@_msg</p> }
+    </div>
+}
+
+@code {
+    private string _tax = "1234567890";
+    private string _iban = "TR000000000000000000000001";
+    private bool _available = true;
+    private string? _msg;
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.EnsureAsync();
+        _ready = true;
+    }
+
+    private async Task SubmitKyc()
+    {
+        var cats = await Api.GetAsync<List<Cat>>("api/categories") ?? [];
+        await Api.PostAsync("api/craftsmen/kyc", new
+        {
+            taxNumber = _tax,
+            iban = _iban,
+            nationalIdMasked = "*******1234",
+            categoryIds = cats.Take(2).Select(c => c.Id).ToList()
+        });
+        _msg = "KYC kuyruğa alındı";
+    }
+
+    private async Task ToggleAvail()
+    {
+        _available = !_available;
+        await Api.PostAsync($"api/craftsmen/availability?available={_available}&radiusKm=8");
+        _msg = _available ? "Müsait" : "Kapalı";
+    }
+
+    private async Task ActivatePro()
+    {
+        await Api.PostAsync("api/craftsmen/pro");
+        _msg = "Usta Pro aktif";
+    }
+
+    private sealed class Cat { public Guid Id { get; set; } }
+}

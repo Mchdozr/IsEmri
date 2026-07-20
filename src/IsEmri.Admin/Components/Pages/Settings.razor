@@ -1,0 +1,50 @@
+@page "/settings"
+@rendermode InteractiveServer
+@inject AdminService Admin
+@inject IsEmri.Application.Abstractions.IAppDbContext Db
+@using Microsoft.EntityFrameworkCore
+
+<h1>Komisyon & Ayarlar</h1>
+
+@if (_settings is not null)
+{
+    <div class="ie-card">
+        <label>Varsayılan komisyon</label>
+        <input class="ie-input" type="number" step="0.01" @bind="_default" />
+        <label>Pro komisyon</label>
+        <input class="ie-input" type="number" step="0.01" @bind="_pro" />
+        <label>Max teklif</label>
+        <input class="ie-input" type="number" @bind="_maxBids" />
+        <button class="ie-btn" @onclick="Save">Kaydet</button>
+        <p class="ie-sub">Pilot: @_settings.PilotCity / @_settings.PilotDistrict · Usta Pro: @_settings.UstaProMonthlyPrice ₺ · İşletme: @_settings.BusinessMonthlyPrice ₺</p>
+    </div>
+
+    <h2>Kategoriler</h2>
+    @foreach (var c in _categories)
+    {
+        <div class="ie-card"><strong>@c.NameTr</strong> · @c.SuggestedMinPrice–@c.SuggestedMaxPrice ₺</div>
+    }
+}
+
+@code {
+    private IsEmri.Domain.Entities.PlatformSettings? _settings;
+    private List<IsEmri.Domain.Entities.ServiceCategory> _categories = [];
+    private decimal _default = 0.15m;
+    private decimal _pro = 0.10m;
+    private int _maxBids = 5;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _settings = await Db.PlatformSettings.FirstAsync();
+        _default = _settings.DefaultCommissionRate;
+        _pro = _settings.ProCommissionRate;
+        _maxBids = _settings.MaxBidsPerOrder;
+        _categories = await Db.ServiceCategories.OrderBy(x => x.SortOrder).ToListAsync();
+    }
+
+    private async Task Save()
+    {
+        await Admin.UpdateCommissionAsync(new UpdateCommissionDto(_default, _pro, _maxBids));
+        _settings = await Db.PlatformSettings.AsNoTracking().FirstAsync();
+    }
+}

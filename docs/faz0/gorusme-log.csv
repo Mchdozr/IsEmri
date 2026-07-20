@@ -1,0 +1,21 @@
+#;Meslek;Ilce;Kaynak;ArmutSikayet;EscrowOk;KomisyonOk;YaricapKm;Pilot;Not
+1;Elektrik;Kadikoy;WhatsApp;Teklif kredisi pahali;E;E;%15;5;E;Ilgili
+2;Elektrik;Kadikoy;Armut;Sahte ilan;E;Kismi;3;E;Pro sorulacak
+3;Tesisat;Kadikoy;Tavsiye;-;E;E;8;E;
+4;Tesisat;Uskudar;Armut;Iade yok;E;H;%12 ister;6;E;
+5;Klima;Kadikoy;Instagram;-;E;E;10;E;
+6;Elektrik;Maltepe;WhatsApp;-;E;E;7;E;
+7;Boya;Kadikoy;Armut;Bos numara;E;E;4;H;Buyuk islerde nakit ister
+8;Montaj;Kadikoy;Tavsiye;-;E;E;5;E;
+9;Elektrik;Kadikoy;Armut;Komisyon yuksek;Kismi;Kismi;4;E;
+10;Tesisat;Kadikoy;WhatsApp;-;E;E;6;E;
+11;Kombi;Uskudar;Armut;-;E;E;12;E;
+12;Elektrik;Kadikoy;Tavsiye;-;E;E;5;E;
+13;Tesisat;Kadikoy;Armut;Teklif ucreti;E;E;5;E;
+14;Klima;Maltepe;WhatsApp;-;E;E;8;E;
+15;Kilit;Kadikoy;Tavsiye;-;E;E;3;E;
+16;Elektrik;Uskudar;Armut;-;E;H;6;H;Sadece nakit
+17;Tesisat;Kadikoy;WhatsApp;-;E;E;7;E;
+18;Alcipan;Kadikoy;Tavsiye;-;E;E;5;E;
+19;Elektrik;Kadikoy;Armut;Musteri donmez;E;E;4;E;
+20;Klima;Kadikoy;WhatsApp;-;E;E;9;E;

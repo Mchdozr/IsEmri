@@ -1,0 +1,21 @@
+@page "/payouts"
+@rendermode InteractiveServer
+@inject PayoutService PayoutService
+
+<h1>Haftalık Payout</h1>
+<button class="ie-btn" @onclick="Run">Payout çalıştır</button>
+
+@if (_message is not null)
+{
+    <div class="ie-card">@_message</div>
+}
+
+@code {
+    private string? _message;
+
+    private async Task Run()
+    {
+        var list = await PayoutService.RunWeeklyPayoutsAsync();
+        _message = $"{list.Count} payout oluşturuldu. Toplam: {list.Sum(x => x.Amount):N0} ₺";
+    }
+}

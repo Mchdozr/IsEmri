@@ -1,0 +1,25 @@
+@page "/risk"
+@rendermode InteractiveServer
+@inject AdminService Admin
+
+<h1>Risk / Sahtecilik</h1>
+<p class="ie-sub">Aynı IBAN, yüksek risk skoru, ani iptal sinyalleri</p>
+
+<button class="ie-btn secondary" @onclick="Load">Yenile</button>
+
+@foreach (var item in _items)
+{
+    <div class="ie-card"><pre style="white-space:pre-wrap;margin:0">@item</pre></div>
+}
+
+@code {
+    private List<string> _items = [];
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        var raw = await Admin.SuspiciousAsync();
+        _items = raw.Select(x => System.Text.Json.JsonSerializer.Serialize(x)).ToList();
+    }
+}

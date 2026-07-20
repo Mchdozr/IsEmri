@@ -1,0 +1,47 @@
+@page "/disputes"
+@rendermode InteractiveServer
+@inject AdminService Admin
+@inject IsEmri.Application.Abstractions.IAppDbContext Db
+@using Microsoft.EntityFrameworkCore
+
+<h1>İhtilaf Merkezi</h1>
+<button class="ie-btn secondary" @onclick="AutoEscalate">Otomatik eskalasyon çalıştır</button>
+
+@foreach (var d in _disputes)
+{
+    <div class="ie-card">
+        <strong>@d.Status</strong> — @d.Reason
+        <div class="ie-sub">İş: @d.WorkOrderId · Açılış: @d.OpenedAtUtc · Otomatik: @d.AutoEscalateAtUtc</div>
+        @if (d.Status == "Open")
+        {
+            <button class="ie-btn" @onclick="() => Resolve(d.Id, ResolutionCustomer)">Müşteri lehine</button>
+            <button class="ie-btn secondary" @onclick="() => Resolve(d.Id, ResolutionCraftsman)">Usta lehine</button>
+            <button class="ie-btn danger" @onclick="() => Resolve(d.Id, ResolutionPartial)">%50 iade</button>
+        }
+    </div>
+}
+
+@code {
+    private const string ResolutionCustomer = "ResolvedCustomer";
+    private const string ResolutionCraftsman = "ResolvedCraftsman";
+    private const string ResolutionPartial = "Partial";
+    private List<IsEmri.Domain.Entities.Dispute> _disputes = [];
+
+    protected override async Task OnInitializedAsync() => await Reload();
+
+    private async Task Reload()
+        => _disputes = await Db.Disputes.AsNoTracking().OrderByDescending(x => x.OpenedAtUtc).ToListAsync();
+
+    private async Task Resolve(Guid id, string resolution)
+    {
+        decimal? refund = resolution == "Partial" ? 500 : resolution == "ResolvedCustomer" ? null : 0;
+        await Admin.ResolveDisputeAsync(id, new ResolveDisputeDto(resolution, refund, "Admin kararı"));
+        await Reload();
+    }
+
+    private async Task AutoEscalate()
+    {
+        await Admin.AutoEscalateDisputesAsync();
+        await Reload();
+    }
+}
